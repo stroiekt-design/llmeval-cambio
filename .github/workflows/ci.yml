@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: mypy src
+      - run: pytest -q
+      - name: Portão de regressão sobre execuções versionadas (exemplo)
+        run: |
+          # melhora real passa; a mesma comparação ao contrário (regressão) deve reprovar (exit 1)
+          llmeval compare examples/runs/baseline.json examples/runs/candidate.json --report /tmp/ok.md
+          if llmeval compare examples/runs/candidate.json examples/runs/baseline.json; then echo "o portão deveria reprovar a regressão"; exit 1; fi
+          # mesmo com qualidade melhor, o portão de latência barra um candidato 1000x mais lento
+          if llmeval compare examples/runs/baseline.json examples/runs/candidate.json --latency-factor 50; then echo "o portão de latência deveria reprovar"; exit 1; fi
